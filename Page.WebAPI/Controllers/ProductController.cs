@@ -18,7 +18,12 @@ namespace Page.WebAPI.Controllers
             _context = new AppDbContext();
         }
 
-       
+
+        [HttpGet]
+        public ActionResult dndex()
+        {
+            return View();
+        }
         [HttpGet]
         public ActionResult Index()
         {
