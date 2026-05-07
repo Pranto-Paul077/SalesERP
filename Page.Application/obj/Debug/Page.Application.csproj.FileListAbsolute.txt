@@ -1,0 +1,15 @@
+F:\Auth\Page\Page.Application\bin\Debug\Page.Application.dll.config
+F:\Auth\Page\Page.Application\bin\Debug\Page.Application.dll
+F:\Auth\Page\Page.Application\bin\Debug\Page.Application.pdb
+F:\Auth\Page\Page.Application\bin\Debug\EntityFramework.dll
+F:\Auth\Page\Page.Application\bin\Debug\EntityFramework.SqlServer.dll
+F:\Auth\Page\Page.Application\bin\Debug\Page.Core.dll
+F:\Auth\Page\Page.Application\bin\Debug\Page.Core.pdb
+F:\Auth\Page\Page.Application\bin\Debug\Page.Core.dll.config
+F:\Auth\Page\Page.Application\bin\Debug\EntityFramework.xml
+F:\Auth\Page\Page.Application\bin\Debug\EntityFramework.SqlServer.xml
+F:\Auth\Page\Page.Application\obj\Debug\Page.Application.csproj.AssemblyReference.cache
+F:\Auth\Page\Page.Application\obj\Debug\Page.Application.csproj.CoreCompileInputs.cache
+F:\Auth\Page\Page.Application\obj\Debug\Page.Application.csproj.CopyComplete
+F:\Auth\Page\Page.Application\obj\Debug\Page.Application.dll
+F:\Auth\Page\Page.Application\obj\Debug\Page.Application.pdb

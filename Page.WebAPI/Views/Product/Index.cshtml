@@ -1,0 +1,142 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+    <title>Product</title>
+
+ 
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+</head>
+<body>
+
+    <div class="container mt-5">
+        <h3>Product List</h3>
+
+        <table class="table table-bordered">
+            <thead class="table-dark">
+                <tr>
+                    <th>Name</th>
+                    <th>Color</th>
+                    <th>Description</th>
+                    <th>Image</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="productBody"></tbody>
+        </table>
+    </div>
+
+   
+    <div class="modal fade" id="editModal">
+        <div class="modal-dialog">
+            <div class="modal-content p-3">
+
+                <h5>Edit Product</h5>
+
+                <input type="hidden" id="editId">
+
+                <input type="text" id="editName" class="form-control mb-2" placeholder="Name">
+                <input type="text" id="editColor" class="form-control mb-2" placeholder="Color">
+                <input type="text" id="editDesc" class="form-control mb-2" placeholder="Description">
+
+                <button id="updateBtn" class="btn btn-success">Update</button>
+
+            </div>
+        </div>
+    </div>
+
+  
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+
+        function loadProducts() {
+            $.get("/Product/GetAllProduct", function (data) {
+
+                let html = "";
+
+                data.forEach(function (x) {
+                    html += `<tr>
+                    <td>${x.Name}</td>
+                    <td>${x.ProductColour || ""}</td>
+                    <td>${x.Description || ""}</td>
+                    <td>${x.ImagePath ? `<img src="${x.ImagePath}" width="50">` : ""}</td>
+                    <td>
+                        <button class="btn btn-primary btn-sm editBtn"
+                            data-id="${x.Id}"
+                            data-name="${x.Name}"
+                            data-color="${x.ProductColour}"
+                            data-desc="${x.Description}">
+                            Edit
+                        </button>
+
+                      <button onclick="del(${x.Id})" class="btn btn-danger btn-sm">Delete</button>
+                    </td>
+                </tr>`;
+                });
+
+                $("#productBody").html(html);
+            });
+        }
+
+        
+        $(document).on("click", ".editBtn", function () {
+
+            let id = $(this).data("id");
+            let name = $(this).data("name");
+            let color = $(this).data("color");
+            let desc = $(this).data("desc");
+
+            $("#editId").val(id);
+            $("#editName").val(name);
+            $("#editColor").val(color);
+            $("#editDesc").val(desc);
+
+           
+            new bootstrap.Modal(document.getElementById('editModal')).show();
+        });
+
+        $("#updateBtn").click(function () {
+
+            let obj = {
+                Id: $("#editId").val(),
+                Name: $("#editName").val(),
+                ProductColour: $("#editColor").val(),
+                Description: $("#editDesc").val()
+            };
+            $.post("/Product/EditById", obj, function (res) {
+                if (res == true) {
+                    alert("Updated");
+                    loadProducts();
+
+                    bootstrap.Modal.getInstance(
+                        document.getElementById('editModal')
+                    ).hide();
+
+                }
+            });
+        });
+
+
+        function del(id) {
+            if (!confirm("Delete?")) return;
+
+            $.post("/Product/DeleteById", { id: id }, function (res) {
+                if (res == true) {
+                    alert("Deleted");
+                    loadProducts();
+                } else {
+                    alert("Delete failed");
+                }
+            });
+        }
+
+        $(document).ready(function () {
+            loadProducts();
+        });
+
+    </script>
+
+</body>
+</html>
+       

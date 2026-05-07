@@ -1,0 +1,512 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+    <title>Sales Entry</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+</head>
+
+<body class="bg-light">
+
+    <form id="saleForm" class="container mt-4">
+
+        <!-- HEADER -->
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+                <h4 class="mb-3">Sales Entry</h4>
+
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label>Customer</label>
+                        <select id="customer" class="form-select"></select>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label>Payment</label>
+                        <select id="payment" class="form-select">
+                            <option value="0">Cash</option>
+                            <option value="1">Card</option>
+                            <option value="2">Mobile Banking</option>
+                        </select>
+                    </div>
+                </div>
+
+                <label>Remark</label>
+                <textarea id="remark" class="form-control"></textarea>
+            </div>
+        </div>
+
+        <!-- PRODUCT -->
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label>Product</label>
+                        <select id="product" class="form-select"></select>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label>Pack Size</label>
+                        <select id="packSize" class="form-select"></select>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-4">
+                        <label>Unit Price</label>
+                        <input id="price" class="form-control" readonly />
+                    </div>
+
+                    <div class="col-md-4">
+                        <label>Quantity</label>
+                        <input id="qty" type="number" class="form-control" value="1" />
+                    </div>
+
+                    <div class="col-md-4 d-grid">
+                        <button type="button" id="addBtn" class="btn btn-success mt-4">
+                            Add
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- CART -->
+        <div class="card shadow-sm">
+            <div class="card-body">
+
+                <table class="table table-bordered">
+                    <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th>Qty</th>
+                            <th>Price</th>
+                            <th>Total</th>
+                            <th>P.Dis</th>
+                            <th>S.Dis</th>
+                            <th>Final</th>
+                        </tr>
+                    </thead>
+                    <tbody id="cartBody"></tbody>
+                </table>
+
+                <h4>Total: <span id="grandTotal">0</span></h4>
+
+                <button type="submit" class="btn btn-primary">Save</button>
+
+            </div>
+        </div>
+
+    </form>
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+    <script>
+
+        let cart = [];
+        let saleDiscount = null;
+
+        // LOAD DATA
+        $(document).ready(function () {
+
+            // Customers
+            $.get("/Sales/GetAllCustomers", d => {
+                d.forEach(x => $("#customer").append(`<option value="${x.id}">${x.name}</option>`));
+            });
+
+            // Products (WITH DISCOUNT)
+            $.get("/Sales/GetAllProducts", d => {
+                d.forEach(x => {
+                    $("#product").append(`
+                    <option value="${x.id}"
+                        data-dis="${x.dis}"
+                        data-isp="${x.isp}">
+                        ${x.name}
+                    </option>
+                `);
+                });
+            });
+
+            // Sale Discount (Card)
+            $.get("/Sales/GetSaleDiscount", d => {
+                saleDiscount = d;
+            });
+        });
+
+        // PRODUCT CHANGE
+        $("#product").change(function () {
+            $.get("/Sales/GetPackSizes", { productId: $(this).val() }, d => {
+                $("#packSize").empty();
+                d.forEach(x => $("#packSize").append(`<option value="${x.id}">${x.packSize}</option>`));
+            });
+        });
+
+        // PACK CHANGE
+        $("#packSize").change(function () {
+            $.get("/Sales/GetPackInfo", { packSizeId: $(this).val() }, d => {
+                $("#price").val(d.price);
+                $("#packSize").data("stock", d.stock);
+            });
+        });
+
+        
+        $("#addBtn").click(function () {
+
+            let qty = parseInt($("#qty").val());
+            let price = parseFloat($("#price").val());
+            let stock = $("#packSize").data("stock");
+
+            if (!qty || qty <= 0) return alert("Invalid qty");
+            if (qty > stock) return alert("Stock not enough");
+
+            let selected = $("#product option:selected");
+
+            let dis = parseFloat(selected.data("dis")) || 0;
+            let isp = selected.data("isp");
+
+            let total = qty * price;
+
+            let pDis = isp ? total * (dis / 100) : dis;
+
+            cart.push({
+                product: selected.text(),
+                packSizeId: parseInt($("#packSize").val()),
+                quantity: qty,
+                unitPrice: price,
+                total: total,
+                pDiscount: pDis
+            });
+            console.log(cart);
+            render();
+        });
+
+        
+        function render() {
+
+            let html = "";
+            let grand = 0;
+
+            cart.forEach(x => {
+
+                let afterProduct = x.total - x.pDiscount;
+
+                let sDis = 0;
+
+                if ($("#payment").val() == "1" && saleDiscount) {
+                    sDis = afterProduct * (saleDiscount.dis / 100);
+                }
+
+                let final = afterProduct - sDis;
+
+                html += `
+            <tr>
+                <td>${x.product}</td>
+                <td>${x.quantity}</td>
+                <td>${x.unitPrice}</td>
+                <td>${x.total.toFixed(2)}</td>
+                <td>${x.pDiscount.toFixed(2)}</td>
+                <td>${sDis.toFixed(2)}</td>
+                <td>${final.toFixed(2)}</td>
+            </tr>`;
+
+                grand += final;
+            });
+
+            $("#cartBody").html(html);
+            $("#grandTotal").text(grand.toFixed(2));
+        }
+
+        // SAVE
+        $("#saleForm").submit(function (e) {
+
+            e.preventDefault();
+
+            if (cart.length === 0) return alert("Cart empty");
+
+            let dto = {
+                customerId: parseInt($("#customer").val()),
+                paymentMethod: parseInt($("#payment").val()),
+                remark: $("#remark").val(),
+                items: cart
+            };
+
+            $.ajax({
+                url: "/Sales/SaveSale",
+                type: "POST",
+                contentType: "application/json",
+                data: JSON.stringify(dto),
+                success: function () {
+                    alert("Saved!");
+                    location.href = "/Sales/Dashboard";
+                }
+            });
+        });
+
+    </script>
+
+</body>
+</html>
+
+
+
+<!--<!DOCTYPE html>
+<html>
+<head>
+    <title>Sales Entry</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+</head>
+
+<body class="bg-light">
+
+    <form id="saleForm" class="container mt-4">-->
+<!-- HEADER -->
+<!--<div class="card shadow-sm mb-3">
+    <div class="card-body">
+        <h4 class="mb-3">Sales Entry</h4>
+
+        <div class="row mb-3">
+            <div class="col-md-6">
+                <label class="fw-bold">Customer</label>
+                <select id="customer" class="form-select"></select>
+            </div>
+
+            <div class="col-md-6">
+                <label class="fw-bold">Payment</label>
+                <select id="payment" class="form-select">
+                    <option value="0">Cash</option>
+                    <option value="1">Card</option>
+                    <option value="2">Mobile Banking</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="mb-2">
+            <label class="fw-bold">Remark</label>
+            <textarea id="remark" class="form-control" rows="2"></textarea>
+        </div>
+    </div>
+</div>-->
+<!-- PRODUCT ENTRY -->
+<!--<div class="card shadow-sm mb-3">
+    <div class="card-body">
+
+        <div class="row mb-3">
+            <div class="col-md-6">
+                <label class="fw-bold">Product</label>
+                <select id="product" class="form-select"></select>
+            </div>
+
+            <div class="col-md-6">
+                <label class="fw-bold">Pack Size</label>
+                <select id="packSize" class="form-select"></select>
+            </div>
+        </div>
+
+        <div class="row align-items-end">
+            <div class="col-md-4">
+                <label class="fw-bold">Unit Price</label>
+                <input id="price" class="form-control" readonly />
+            </div>
+
+            <div class="col-md-4">
+                <label class="fw-bold">Quantity</label>
+                <input id="qty" type="number" class="form-control" value="1" />
+            </div>
+
+            <div class="col-md-4 d-grid">
+                <button type="button" id="addBtn" class="btn btn-success mt-3">
+                    Add to Cart
+                </button>
+            </div>
+        </div>
+
+    </div>
+</div>-->
+<!-- CART -->
+<!--<div class="card shadow-sm">
+            <div class="card-body">
+
+                <h5 class="mb-3">Cart</h5>
+
+                <table class="table table-bordered table-hover align-middle">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Customer</th>
+                            <th>Product</th>
+                            <th>Payment</th>
+                            <th>Pack</th>
+                            <th>Price</th>
+                            <th>Remark</th>
+                            <th>Qty</th>
+                            <th>Total</th>
+                        </tr>
+                    </thead>
+                    <tbody id="cartBody"></tbody>
+                </table>
+
+                <div class="d-flex justify-content-between align-items-center mt-3">
+                    <h4>Total: <span id="grandTotal">0</span></h4>
+
+                    <button type="submit" class="btn btn-primary">
+                        Save Sale
+                    </button>
+                </div>
+
+            </div>
+        </div>
+
+    </form>
+
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+    <script>
+
+        let cart = [];
+
+        // LOAD DATA
+        $(document).ready(function () {
+
+            $.get("/Sales/GetAllCustomers", d => {
+                d.forEach(x => $("#customer").append(`<option value="${x.id}">${x.name}</option>`));
+                console.log(d);
+            });
+
+            $.get("/Sales/GetAllProducts", d => {
+                d.forEach(x => $("#product").append(`<option value="${x.id}">${x.name}</option>`));
+                console.log(d);
+            });
+        });
+
+        // PRODUCT CHANGE
+        $("#product").change(function () {
+            $.get("/Sales/GetPackSizes", { productId: $(this).val() }, d => {
+                $("#packSize").empty();
+                d.forEach(x => $("#packSize").append(`<option value="${x.id}">${x.packSize}</option>`));
+            });
+        });
+
+        // PACK CHANGE
+        $("#packSize").change(function () {
+            $.get("/Sales/GetPackInfo", { packSizeId: $(this).val() }, d => {
+                $("#price").val(d.price);
+                $("#packSize").data("stock", d.stock);
+            });
+        });
+
+        // ADD TO CART
+        $("#addBtn").click(function () {
+
+            let qty = parseInt($("#qty").val());
+            let price = parseFloat($("#price").val());
+            let stock = $("#packSize").data("stock");
+            let payment = $("#payment").val();
+            if (!qty || qty <= 0) return alert("Invalid qty");
+            if (qty > stock) return alert("Stock not enough");
+
+            let total;
+
+
+            cart.push({
+                customer: $("#customer option:selected").text(),
+                product: $("#product option:selected").text(),
+                payment: $("#payment option:selected").text(),
+                pack: $("#packSize option:selected").text(),
+                remark: $("#remark").val(),
+                packSizeId: parseInt($("#packSize").val()),
+                quantity: qty,
+                unitPrice: price,
+                total: qty * price
+            });
+
+
+            console.log(cart[0]);
+
+            render();
+        });
+
+        function render() {
+
+            let html = "";
+            let grand = 0;
+
+            let payment = $("#payment").val();
+            let discountRate = 0;
+
+
+            if (payment == "1") {
+                discountRate = 0.15;
+            }
+
+            cart.forEach(x => {
+
+                let total = x.quantity * x.unitPrice;
+                let discount = total * discountRate;
+                let finalTotal = total - discount;
+
+
+
+                html += `
+        <tr>
+            <td>${x.customer}</td>
+            <td>${x.product}</td>
+            <td>${x.payment}</td>
+            <td>${x.pack}</td>
+            <td>${x.unitPrice}</td>
+            <td>${x.remark}</td>
+            <td>${x.quantity}</td>
+            <td>${finalTotal.toFixed(2)}</td>
+        </tr>`;
+
+                grand += finalTotal;
+            });
+
+            $("#cartBody").html(html);
+
+
+            $("#grandTotal").text(grand.toFixed(2));
+
+            console.log(grand);
+        }
+
+        // FORM SUBMIT
+        $("#saleForm").submit(function (e) {
+
+            e.preventDefault();
+
+            if (cart.length === 0) {
+                alert("Cart empty");
+                return;
+            }
+
+            let dto = {
+                customerId: parseInt($("#customer").val()),
+                paymentMethod: parseInt($("#payment").val()),
+                remark: $("#remark").val(),
+                items: cart.map(x => ({
+                    packSizeId: x.packSizeId,
+                    quantity: x.quantity,
+                    unitPrice: x.unitPrice
+                }))
+            };
+
+            $.ajax({
+                url: "/Sales/SaveSale",
+                type: "POST",
+                contentType: "application/json",
+                data: JSON.stringify(dto),
+                success: function (res) {
+                    if (res.success) {
+                        alert("Saved Successfully");
+                        location.href = "/Sales/Dashboard";
+
+                    }
+                }
+            });
+        });
+
+    </script>
+
+</body>
+</html>-->

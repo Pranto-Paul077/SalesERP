@@ -1,0 +1,248 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+    <title>Order Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+</head>
+
+<body class="bg-light">
+
+    <div class="container mt-4">
+
+        <!-- HEADER -->
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+                <h4>Order Dashboard</h4>
+            </div>
+        </div>
+
+        <!-- TABLE -->
+        <div class="card shadow-sm">
+            <div class="card-body">
+
+                <table class="table table-hover align-middle">
+                    <thead class="table-secondary">
+                        <tr>
+                            <th>Order ID</th>
+                            <th>Customer</th>
+                            <th>Payment</th>
+                            <th>Total Qty</th>
+                            <th>Total Amount</th>
+                            <th>Status</th>
+                            <th>Remark</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="body"></tbody>
+                </table>
+
+            </div>
+        </div>
+
+    </div>
+
+    <!-- MODAL -->
+    <div class="modal fade" id="editModal">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <h5>Invoice Details</h5>
+                    <button class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <p><b>Order ID:</b> <span id="mOrderId"></span></p>
+                            <p><b>Customer:</b> <span id="mCustomer"></span></p>
+                        </div>
+
+                        <div class="col-md-6">
+                            <p><b>Payment:</b> <span id="mPayment"></span></p>
+                            <p><b>Remark:</b> <span id="mRemark"></span></p>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label>Status</label>
+                        <select id="mStatus" class="form-select">
+                            <option value="0">Pending</option>
+                            <option value="1">Processing</option>
+                            <option value="2">Approved</option>
+                        </select>
+                    </div>
+
+                    <table class="table table-bordered">
+                        <thead>
+                            <tr>
+                                <th>Product</th>
+                                <th>Pack</th>
+                                <th>Price</th>
+                                <th>Qty</th>
+                                <th>Total</th>
+                            </tr>
+                        </thead>
+                        <tbody id="invoiceBody"></tbody>
+                    </table>
+
+                    <div class="d-flex justify-content-between">
+                        <p>Total Qty: <span id="invQty"></span></p>
+                        <p>Total: <span id="invTotal"></span></p>
+                    </div>
+
+                </div>
+
+                <div class="modal-footer">
+                    <button id="updateBtn" class="btn btn-success">Update</button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+
+        let currentSaleId = 0;
+
+        // TEXT FORMAT
+        function getPaymentText(p) {
+            if (p === 0) return "Cash";
+            if (p === 1) return "Card";
+            return "Mobile Banking";
+        }
+
+        function getStatusText(s) {
+            if (s === 0) return "Pending";
+            if (s === 1) return "Processing";
+            return "Approved";
+        }
+
+        function load() {
+
+            $.get("/Sales/GetAllSales", function (d) {
+
+                let html = "";
+
+                d.forEach(x => {
+
+                    html += `
+                <tr>
+                    <td>${x.Id}</td>
+                    <td>${x.Customer}</td>
+                    <td>${getPaymentText(x.PaymentMethod)}</td>
+                    <td>${x.TotalQty}</td>
+                    <td>${x.TotalAmount}</td>
+                    <td>${getStatusText(x.Status)}</td>
+                    <td>${x.Remark || ''}</td>
+                    <td>
+                        <button class="btn btn-info btn-sm"
+                                onclick="openModal(${x.Id})">
+                            View
+                        </button>
+
+                        <button class="btn btn-danger btn-sm"
+                                onclick="del(${x.Id})">
+                            Delete
+                        </button>
+                    </td>
+                </tr>`;
+                });
+
+                $("#body").html(html);
+            });
+        }
+
+
+        
+        function openModal(id) {
+
+            currentSaleId = id;
+
+            $.get("/Sales/GetSaleDetails", { id: id }, function (d) {
+
+                if (!d || d.length === 0) {
+                    alert("No data found");
+                    return;
+                }
+
+                let html = "";
+                let totalQty = 0;
+                let total = 0;
+
+                $("#mOrderId").text(d[0].SaleId);
+                $("#mCustomer").text(d[0].Customer);
+                $("#mPayment").text(getPaymentText(d[0].PaymentMethod));
+                $("#mRemark").text(d[0].Remark || "");
+
+                d.forEach(x => {
+
+                    totalQty += x.Quantity;
+                    total += x.Total;
+
+                    html += `
+                <tr>
+                    <td>${x.Product}</td>
+                    <td>${x.PackSize}</td>
+                    <td>${x.UnitPrice}</td>
+                    <td>${x.Quantity}</td>
+                    <td>${x.Total}</td>
+                </tr>`;
+                });
+
+                $("#invoiceBody").html(html);
+                $("#invQty").text(totalQty);
+                $("#invTotal").text(total);
+
+                $("#mStatus").val(d[0].Status);
+
+                new bootstrap.Modal(document.getElementById('editModal')).show();
+            });
+        }
+
+
+        
+        $("#updateBtn").click(function () {
+
+            $.post("/Sales/UpdateSaleBasic", {
+                id: currentSaleId,
+                status: parseInt($("#mStatus").val())
+            }, function (res) {
+
+                if (res.success) {
+                    alert("Updated Successfully");
+                    load();
+
+                    bootstrap.Modal.getInstance(
+                        document.getElementById('editModal')
+                    ).hide();
+                }
+            });
+        });
+
+
+        
+        function del(id) {
+
+            if (!confirm("Delete?")) return;
+
+            $.post("/Sales/DeleteSale", { id: id }, function (res) {
+
+                if (res.success) {
+                    alert("Deleted Successfully");
+                    load();
+                }
+            });
+        }
+
+
+        load();
+
+    </script>
+
+</body>
+</html>
