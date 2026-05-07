@@ -129,6 +129,7 @@
     <Content Include="Content\Site.css" />
     <None Include="Scripts\jquery-3.4.1.intellisense.js" />
     <Content Include="Images\bananna.png" />
+    <Content Include="Images\data-files-on-azure.png" />
     <Content Include="Images\mango.png" />
     <Content Include="Scripts\jquery-3.4.1.js" />
     <Content Include="Scripts\jquery-3.4.1.min.js" />
